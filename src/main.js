@@ -1,6 +1,7 @@
 import Lenis from 'lenis';
 import 'lenis/dist/lenis.css';
 import { works, rows, aspect, REEL_ASPECT, REEL_ID } from './works.js';
+import { clientes } from './clientes.js';
 import { BOX, TILE, PATH } from './wordmark.js';
 
 const BASE = import.meta.env.BASE_URL; // funciona na raiz do domínio ou em subpasta (GitHub Pages)
@@ -43,7 +44,25 @@ function layout() {
   for (let i = 0; els.length; i++) { const n = s ? rows.small[i % rows.small.length] : rows.wide[i] || 3; out.push(box(`row n${n}`, els.splice(0, n))); }
   wallEl.replaceChildren(...out);
 }
-layout(); small.addEventListener('change', layout);
+// ---- clientes: amarração de parede, com meio tijolo alternando de ponta a cada fiada
+const swatch = (logo, name) => {
+  const el = document.createElement('div'), t = { el, client: true, logo, accent: false, hover: false };
+  el.className = `tile client${logo ? '' : ' half'}`; if (logo) el.innerHTML = `<img alt="${name}" src="${BASE}clientes/${logo}.png">`; else el.setAttribute('aria-hidden', 'true');
+  el.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') t.hover = true; });
+  el.addEventListener('pointerleave', () => { t.hover = false; t.mx = t.my = 0; });
+  el.addEventListener('pointermove', e => { const r = el.getBoundingClientRect(); t.mx = (e.clientX - r.left) / r.width * 2 - 1; t.my = 1 - (e.clientY - r.top) / r.height * 2; });
+  return t;
+};
+const logos = clientes.map(c => swatch(...c)), halves = Array.from({ length: 7 }, () => swatch());
+// tijolo laranja inteiro fechando a parede, como o "_" no fim da logo
+const seal = swatch(); seal.accent = true; seal.el.className = 'tile client accent'; logos.push(seal);
+function layClients() {
+  const els = logos.map(t => t.el), out = [];
+  if (small.matches) for (let i = 0; els.length; i++) { const r = els.splice(0, 2); i % 2 ? r.unshift(halves[i].el) : r.push(halves[i].el); out.push(box('bond', r)); }
+  else out.push(box('bond', els.splice(0, 5)), box('bond', [halves[0].el, ...els.splice(0, 4), halves[1].el]), box('bond', els));
+  $('.bricks').replaceChildren(...out);
+}
+layout(); layClients(); small.addEventListener('change', () => { layout(); layClients(); });
 
 // ---- rolagem
 const lenis = new Lenis({ lerp: reduced ? 1 : .09, anchors: true });
@@ -91,20 +110,20 @@ if (touch) {
     a.finished.catch(() => {}).then(() => { sides.forEach(s => s.remove()); el.classList.remove('fly'); land(el); });
   };
   const io = new IntersectionObserver(es => { for (const e of es) if (e.isIntersecting || e.boundingClientRect.top < 0) { io.unobserve(e.target); fly(e.target, all.indexOf(e.target)); } }, { rootMargin: '0px 0px 6% 0px' });
-  const all = [feature, ...tiles.map(t => t.el)]; all.forEach(el => { el.querySelector('img').loading = 'eager'; io.observe(el); });
+  const all = [feature, ...[...tiles, ...logos, ...halves].map(t => t.el)]; all.forEach(el => { const i = el.querySelector('img'); if (i) i.loading = 'eager'; io.observe(el); });
 }
 let gl = null;
 try {
   const { createScene } = await import('./scene.js');
-  gl = createScene({ canvas: $('#gl'), tiles: touch ? [] : tiles, video, reduced, touch, slots: { word: $('.wordmark'), story: $('[data-slot=story]'), reel: $('[data-slot=reel]'), grid: feature, storySec: story, reelSec: $('.reel') } });
+  gl = createScene({ canvas: $('#gl'), tiles: touch ? [] : [...tiles, ...logos, ...halves], video, reduced, touch, slots: { word: $('.wordmark'), story: $('[data-slot=story]'), reel: $('[data-slot=reel]'), grid: feature, storySec: story, reelSec: $('.reel') } });
 } catch (e) { document.documentElement.classList.remove('webgl'); console.warn('Sem WebGL, seguindo com a versão em HTML.', e); }
 
 // ---- refletor que segue o mouse na frase final
 const endH = $('.end h2'), spot = { on: false, cx: 0, cy: 0, x: 0, y: 0, a: 0 };
-endH.addEventListener('pointermove', e => { if (e.pointerType !== 'mouse') return; spot.on = true; spot.cx = e.clientX; spot.cy = e.clientY; });
+endH.addEventListener('pointermove', e => { if (e.pointerType !== 'mouse') return; if (!spot.on) endH.classList.add('spot'); spot.on = true; spot.cx = e.clientX; spot.cy = e.clientY; });
 endH.addEventListener('pointerleave', () => { spot.on = false; });
 function moveSpot(dt) {
-  if (!spot.on && spot.a < .002) { if (spot.a) endH.style.setProperty('--sa', spot.a = 0); return; }
+  if (!spot.on && spot.a < .002) { if (spot.a) { spot.a = 0; endH.classList.remove('spot'); } return; }
   const r = endH.getBoundingClientRect(), x = spot.cx - r.left, y = spot.cy - r.top, f = spot.a < .02 || reduced ? 1 : 1 - Math.exp(-11 * dt);
   spot.x += (x - spot.x) * f; spot.y += (y - spot.y) * f; spot.a += ((spot.on ? 1 : 0) - spot.a) * (1 - Math.exp(-(spot.on ? 7 : 4.5) * dt));
   endH.style.setProperty('--sx', spot.x.toFixed(1) + 'px'); endH.style.setProperty('--sy', spot.y.toFixed(1) + 'px'); endH.style.setProperty('--sa', spot.a.toFixed(3));

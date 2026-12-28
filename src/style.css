@@ -53,10 +53,16 @@ h2 { font-size:clamp(44px,5.8vw,108px); font-weight:560; letter-spacing:-.05em; 
 .reel-source { position:fixed; left:0; bottom:0; width:2px; height:2px; opacity:.01; pointer-events:none; z-index:-1 }
 @media (hover:none) { .grain { animation:none; mix-blend-mode:normal; opacity:.03; inset:0 } .cap { opacity:1; translate:0; padding:40px 16px 14px } }
 
-.end { min-height:100svh; padding:18vh var(--pad) 32px; display:flex; flex-direction:column } .end h2 { /* refletor: o branco vem de um gradiente recortado no texto, movido pelo main.js */
+.clients { padding:14vh var(--pad) 10vh }
+.clients header { display:flex; justify-content:space-between; align-items:end; gap:24px 6vw; margin-bottom:clamp(36px,7vh,80px) } .clients header p { max-width:42ch; color:var(--mute); font-size:clamp(16px,1.25vw,20px); line-height:1.5 }
+.bricks { --n:4.5; --g:clamp(6px,.75vw,12px); display:grid; gap:var(--g) } .bond { display:flex; gap:var(--g) }
+.client { flex:0 0 calc((100% - (var(--n) - .5)*var(--g))/(var(--n) + .5)); aspect-ratio:1.9; border-radius:15%/27%; background:#232126 } .client.half { flex:1 1 0; aspect-ratio:auto; border-radius:32%/27% } .client.accent { background:var(--orange) }
+.webgl:not(.touch) .client { background:none }
+
+.end { min-height:100svh; padding:18vh var(--pad) 32px; display:flex; flex-direction:column } .end h2 { color:#bfbbb6; padding-bottom:.12em; margin-bottom:-.12em; font-size:clamp(34px,5.6vw,104px); max-width:17ch; line-height:1.02; letter-spacing:-.045em; text-wrap:balance }
+.end h2.spot { /* refletor: branco em gradiente recortado no texto. Só com o mouse em cima, porque é caro de desenhar durante o scroll */
   color:transparent; -webkit-background-clip:text; background-clip:text; background-color:#bfbbb6;
-  background-image:radial-gradient(circle 3.4em at var(--sx,50%) var(--sy,50%), rgb(255 255 255 / var(--sa,0)) 0%, rgb(255 255 255 / calc(var(--sa,0)*.86)) 22%, rgb(255 255 255 / calc(var(--sa,0)*.5)) 48%, rgb(255 255 255 / calc(var(--sa,0)*.16)) 74%, transparent 100%);
-  padding-bottom:.12em; margin-bottom:-.12em; font-size:clamp(34px,5.6vw,104px); max-width:17ch; line-height:1.02; letter-spacing:-.045em; text-wrap:balance }
+  background-image:radial-gradient(circle 3.4em at var(--sx,50%) var(--sy,50%), rgb(255 255 255 / var(--sa,0)) 0%, rgb(255 255 255 / calc(var(--sa,0)*.86)) 22%, rgb(255 255 255 / calc(var(--sa,0)*.5)) 48%, rgb(255 255 255 / calc(var(--sa,0)*.16)) 74%, transparent 100%) }
 .brand-line { display:inline-block } .brand { color:#fff } .brand svg { display:inline-block; width:4.075em; height:.855em; vertical-align:-.051em; overflow:visible }
 .end-links { display:flex; flex-wrap:wrap; align-items:center; gap:20px 32px; margin:48px 0 80px; font-size:18px } .end-links a:not(.cta), footer a { text-decoration:underline; text-decoration-color:#ffffff40; text-underline-offset:5px } .end-links a:not(.cta):hover, footer a:hover { text-decoration-color:var(--orange) }
 footer { margin-top:auto; display:flex; flex-wrap:wrap; justify-content:space-between; gap:12px 40px; color:var(--mute); font-size:15px } footer a { margin-left:18px } footer a:first-child { margin-left:0 }
@@ -74,12 +80,14 @@ footer { margin-top:auto; display:flex; flex-wrap:wrap; justify-content:space-be
   .work header { width:auto } .work header p { margin-top:20px }
   .work header { margin-bottom:6vh } .tile { border-radius:13px } .cap b { font-size:15px } .cap i { font-size:12.5px } .n2 .cap { padding:20px 10px 9px } .n2 .cap b { font-size:12px } .n2 .cap i { display:none }
 }
+@media (max-width:760px) { .bricks { --n:2 } .clients header { display:block } .clients header p { margin-top:20px } .client img { scale:1.12 } }
 /* toque: tijolos e reel são HTML de verdade, com moldura em CSS no lugar da borda 3D */
 .touch .haze { background:radial-gradient(60vw 50vh at 50% 0%, #23263a66, transparent 70%); overflow:hidden }
 .touch .haze::after { content:''; position:absolute; left:-45vw; top:-45vh; width:90vw; height:90vh; background:radial-gradient(closest-side, #f25c05, transparent 70%); opacity:var(--glow,0); transform:translate3d(var(--bx,80vw),var(--by,70vh),0); will-change:transform,opacity }
 .touch .tile { overflow:visible; opacity:0; padding:4px; background:linear-gradient(#5d5b74,#2b2930 9%,#1b1a1e 85%,#35221a) }
 .touch .tile.fly, .touch .tile.lit { opacity:1 } .touch .tile.fly { transform-style:preserve-3d; will-change:transform,opacity; z-index:2 }
 .touch .tile img { visibility:visible; border-radius:9px } .touch .fly img { transform:translateZ(.5px) }
+.touch .client { border-radius:15%/27%; background:linear-gradient(#5d5b74,#312f37 7%,#232126 16%,#1c1b1f 88%,#35221a) } .touch .client.half { border-radius:32%/27% } .touch .client.accent { background:linear-gradient(#ff9a6e,#f4602a 9%,#ea4d0b 85%,#b63a05) } .touch .accent .side { background:#a83404 }
 .touch .side { position:absolute; inset:0; border-radius:inherit; background:linear-gradient(100deg,#4d4a66,#29272e 45%,#1a181c) }
 .touch .cap { inset:auto 4px 4px; border-radius:0 0 9px 9px } .touch.webgl .cap { background:linear-gradient(transparent,#000000c4) } .touch .tile:not(.lit) .cap { opacity:0 }
 .touch.webgl .reel .slot { position:relative; opacity:0; transition:opacity 0s .07s; padding:7px; clip-path:inset(1.2px round 13px); background:linear-gradient(#e04a22 1.6px,#f98a6c 2.2px 3.2px,#f2592f 4px,#ee4f16 14px,#ec4c0c calc(100% - 4px),#b93a04) } .touch.webgl .reel .slot.on { opacity:1; transition:none }

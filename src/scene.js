@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { SVGLoader } from 'three/addons/loaders/SVGLoader.js';
 import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
 import { aspect } from './works.js';
-import { Brick, faceMaterial } from './brick.js';
+import { Brick, faceMaterial, logoMaterial } from './brick.js';
 import { BOX, TILE, PATH } from './wordmark.js';
 
 const ORANGE = 0xf25c05, FOV = 32;
@@ -15,7 +15,7 @@ const step = (a, b, s) => a < b ? Math.min(b, a + s) : Math.max(b, a - s);
 const rnd = i => { const s = Math.sin(i * 127.1 + 11.7) * 43758.5453; return s - Math.floor(s); };
 
 /** Estúdio virtual: softbox de topo e tubos de néon quentes e frios. Só existe nos reflexos. */
-function studio(renderer) {
+export function studio(renderer) {
   const s = new THREE.Scene(), box = new THREE.BoxGeometry();
   const light = (c, i, p, d) => {
     const m = new THREE.Mesh(box, new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(i) }));
@@ -103,13 +103,24 @@ export function createScene({ canvas, slots, tiles, video, reduced, touch }) {
   // muralha
   const loader = new THREE.TextureLoader(), dark = new THREE.Color(0x2a282b), hot = new THREE.Color(ORANGE);
   const wall = tiles.map((t, i) => {
-    const body = phys({ color: dark.clone(), roughness: .4, clearcoat: 1, clearcoatRoughness: .12 });
+    const body = t.accent ? orange.clone() : phys({ color: dark.clone(), roughness: .4, clearcoat: 1, clearcoatRoughness: .12 });
+    if (t.accent) { body.envMap = env; body.userData.env = .9; mats.push(body); }
+    if (t.client) {
+      if (!t.accent) { body.userData.env = .13; body.clearcoat = .45; body.clearcoatRoughness = .5; body.roughness = .6; } // pouco reflexo e um tom próprio: as logos leem igual de ponta a ponta
+      let f = body;
+      if (t.logo) {
+        const tex = loader.load(`${import.meta.env.BASE_URL}clientes/${t.logo}.png`, x => { t.ready = true; renderer.initTexture(x); });
+        tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8; f = logoMaterial(body, tex); f.userData.env = body.userData.env; mats.push(f);
+      }
+      const b = new Brick(body, f); b.visible = false; scene.add(b);
+      return { ...t, src: t, b, body, f, base: body.color.clone(), hov: 0, scr: 0, cap: 0, tx: 0, ty: 0, r: [rnd(i), rnd(i + 40), rnd(i + 80)] };
+    }
     const tex = loader.load(`${import.meta.env.BASE_URL}thumbs/${t.work.id}.jpg`, x => { t.ready = true; renderer.initTexture(x); });
     tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
     const f = faceOf(body, tex, aspect(t.work), t.work.bars || 1);
     f.clearcoatRoughness = .08; f.userData.env = .6;
     const b = new Brick(body, f); b.visible = false; scene.add(b);
-    return { ...t, src: t, b, body, f, hov: 0, scr: 0, cap: 0, tx: 0, ty: 0, r: [rnd(i), rnd(i + 40), rnd(i + 80)] };
+    return { ...t, src: t, b, body, f, base: dark, hov: 0, scr: 0, cap: 0, tx: 0, ty: 0, r: [rnd(i), rnd(i + 40), rnd(i + 80)] };
   });
 
   // No toque a página rola fora do JavaScript, então nada que role pode ser desenhado aqui: o 3D cuida só dos
@@ -223,16 +234,17 @@ export function createScene({ canvas, slots, tiles, video, reduced, touch }) {
       w.tx = damp(w.tx, hv * (w.src.mx || 0), 8, dt); w.ty = damp(w.ty, hv * (w.src.my || 0), 8, dt);
       const d = 74, side = r.x + (w.r[1] - .5) * W * .3 > 0 ? 1 : -1;
       const settle = Math.sin(clamp((p - .82) / .18) * Math.PI) * -16;
-      i.setSize(r.w, r.h, d, mobile ? 14 : 20, 5); w.f.userData.fit(r.w, r.h);
+      i.setSize(r.w, r.h, d, w.client ? r.h * .27 : mobile ? 14 : 20, w.client ? 7 : 5); w.f.userData.fit?.(r.w, r.h);
       i.position.set(r.x + side * q * W * (.18 + w.r[1] * .3), r.y - q * vh * (.25 + w.r[2] * .3), -d / 2 - q * 1500 + Math.sin(e * Math.PI) * 420 + settle + w.hov * 64 - Math.abs(vel) * 60 * w.r[2]);
       i.rotation.set(q * (w.r[2] * 2.4 + .8) - w.ty * .13 - vel * .16, side * q * (1.2 + w.r[0] * 2.2) + w.tx * .15, q * (w.r[1] - .5) * 2.4);
       // o vídeo já vem aceso na face; o fade curto só cobre a thumb ainda carregando
       w.scr = step(w.scr, w.src.ready ? 1 : 0, dt / .25);
       const landed = p > .97; if (w.lit !== landed) w.el.classList.toggle('lit', w.lit = landed);
       w.cap = damp(w.cap, w.hov, 8, dt);
+      w.body.color.copy(w.base).lerp(hot, w.hov); w.f.color.copy(w.body.color);
+      w.body.emissive.copy(hot).multiplyScalar(w.hov * (w.client ? .12 : .35));
+      if (w.client) { if (!w.accent) w.body.emissive.addScalar(.021 * (1 - w.hov)); w.f.emissive.copy(w.body.emissive); if (w.logo) w.f.userData.u.uOn.value = w.scr; continue; }
       const u = w.f.userData.u; u.uScreen.value = w.scr; u.uFlash.value = w.hov * .05; u.uShade.value = w.cap;
-      w.body.color.copy(dark).lerp(hot, w.hov); w.f.color.copy(w.body.color);
-      w.body.emissive.copy(hot).multiplyScalar(w.hov * .35);
     }
 
     // ---------- luz ----------

@@ -85,3 +85,20 @@ export function faceMaterial(base, tex, aspect, bars = 1, video = false) {
   };
   return m;
 }
+
+/** Face com a logo do cliente embutida na cerâmica: a borda do rebaixo pega luz e sombra. */
+export function logoMaterial(base, tex) {
+  const m = base.clone(), u = m.userData.u = { uTex: { value: tex }, uOn: { value: 0 } };
+  m.onBeforeCompile = s => {
+    Object.assign(s.uniforms, u);
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vS;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvS = uv;');
+    s.fragmentShader = s.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying vec2 vS; uniform sampler2D uTex; uniform float uOn; float ink, rim;')
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        ink = texture2D(uTex, vS).a * uOn; rim = (texture2D(uTex, vS + vec2(0., .009)).a - texture2D(uTex, vS - vec2(0., .009)).a) * uOn;
+        diffuseColor.rgb = mix(diffuseColor.rgb * (1. - .55 * max(0., -rim) * (1. - ink)), vec3(.4, .385, .37), ink);`)
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance = mix(totalEmissiveRadiance, vec3(.56, .54, .51), ink) + vec3(.16) * max(0., rim) * (1. - ink);');
+  };
+  m.customProgramCacheKey = () => 'logo';
+  return m;
+}

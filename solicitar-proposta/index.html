@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Solicitar proposta | Muralha Filmes</title>
+<meta name="description" content="Conte o que você precisa e receba uma proposta da Muralha Filmes, produtora de vídeo em Criciúma/SC.">
+<!-- Protótipo: fora das buscas. REMOVER esta linha no lançamento oficial. -->
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#060607">
+<link rel="icon" href="/favicon.png" type="image/png" sizes="48x48">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml" sizes="any">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="stylesheet" href="/src/style.css">
+<link rel="stylesheet" href="/src/proposta.css">
+</head>
+<body class="ask">
+<a class="skip" href="#formulario">Pular para o formulário</a>
+<header class="nav">
+  <a class="nav-logo" href="../" aria-label="Muralha Filmes, página inicial"></a>
+  <nav aria-label="Principal">
+    <a href="../#portfolio">Portfólio</a>
+    <a href="../#clientes">Clientes</a>
+  </nav>
+</header>
+<main class="ask-grid">
+  <div class="stage" aria-hidden="true"><canvas id="muro"></canvas></div>
+  <div class="sheet">
+    <h1>Solicite uma proposta</h1>
+    <p class="lead">Conte o que você precisa. Cada resposta assenta um tijolo.</p>
+    <form id="formulario" novalidate>
+      <div class="field" data-brick="0"><label for="nome">Nome</label><input id="nome" name="nome" autocomplete="name" required></div>
+      <div class="pair">
+        <div class="field" data-brick="1"><label for="email">E-mail</label><input id="email" name="email" type="email" autocomplete="email" inputmode="email" required></div>
+        <div class="field" data-brick="2"><label for="telefone">Telefone <span>opcional</span></label><input id="telefone" name="telefone" type="tel" autocomplete="tel" inputmode="tel"></div>
+      </div>
+      <fieldset class="field" data-brick="3"><legend>Qual tipo de vídeo você precisa fazer?</legend><div class="kinds"></div></fieldset>
+      <div class="field" data-brick="4"><label for="objetivo">Qual o objetivo principal do vídeo?</label><textarea id="objetivo" name="objetivo" rows="3"></textarea></div>
+      <div class="field" data-brick="5"><label for="referencia">Algum vídeo que você considera como referência? <span>opcional</span></label><input id="referencia" name="referencia" placeholder="Cole o link" autocomplete="off"></div>
+      <div class="field" data-brick="6"><label for="site">Site ou Instagram da empresa <span>opcional</span></label><input id="site" name="site" autocomplete="url"></div>
+      <p class="done" role="status"></p>
+      <div class="send">
+        <svg class="mini" viewBox="0 0 69 54" aria-hidden="true"></svg>
+        <button class="cta big" type="submit">Enviar pelo WhatsApp</button>
+        <button class="by-mail" type="button">Enviar por e-mail</button>
+      </div>
+    </form>
+    <footer>
+      <span>Avenida Santos Dumont, 1665, Sala 08, Criciúma/SC</span>
+      <span><a href="mailto:muralha@muralhafilmes.com.br">muralha@muralhafilmes.com.br</a></span>
+    </footer>
+  </div>
+</main>
+<div class="grain" aria-hidden="true"></div>
+<script type="module" src="/src/proposta.js"></script>
+</body>
+</html>
