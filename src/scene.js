@@ -75,6 +75,13 @@ export function createScene({ canvas, slots, tiles, video, reduced }) {
   const face = faceOf(orange, vtex, 1280 / 538, 1, true);
   const hero = new Brick(orange, face); scene.add(hero);
 
+  // os 6 tijolos que saem do principal e formam o ícone da muralha
+  // [coluna, fiada, meio tijolo?], na ordem em que se soltam
+  const kin = [[1, 0, 1], [-1, 0, 1], [.5, 1, 0], [-.5, -1, 0], [-.5, 1, 0], [.5, -1, 0]].map(([cx, cy, half], i) => {
+    const b = new Brick(orange, orange); b.visible = false; scene.add(b); return { b, cx, cy, half, i };
+  });
+  const off = new THREE.Vector3(), tilt = new THREE.Quaternion(), eul = new THREE.Euler();
+
   // clarão anamórfico, somado sobre a página
   const flare = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({
     transparent: true, depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor,
@@ -146,7 +153,9 @@ export function createScene({ canvas, slots, tiles, video, reduced }) {
     const after = Math.max(0, intro - 1.63), bounce = reduced ? 0 : Math.abs(Math.sin(after * 9)) * Math.exp(-after * 9) * 9;
     const k0 = { x: wx(TILE.x + TILE.w / 2 - BOX.x) + px * -6, y: wy(TILE.y + TILE.h / 2 - BOX.y) + (1 - fall) * vh * .9 + bounce, w: TILE.w * k, h: TILE.h * k, d: 16.8 * k, r: TILE.r * k, b: 2.4 * k };
     const S = (r, d, rad, bev) => ({ ...r, d, r: rad, b: bev });
-    const k1 = S(rs, rs.h * .52, rs.h * .3, rs.h * .085), k2 = S({ ...rr, y: Math.max(rr.y, 0) }, rr.h * .16, Math.min(30, rr.h * .09), 7), k3 = S(rg, 74, mobile ? 14 : 20, 5);
+    // k1: o tijolo central do ícone, na proporção do "_" da logo; o ícone inteiro ocupa a largura do slot
+    const gap1 = rs.w * .032, bw = (rs.w - gap1) / 2, bh = bw * TILE.h / TILE.w;
+    const k1 = S({ ...rs, w: bw, h: bh }, bh * .74, bh * TILE.r / TILE.h, bh * .1), k2 = S({ ...rr, y: Math.max(rr.y, 0) }, rr.h * .16, Math.min(30, rr.h * .09), 7), k3 = S(rg, 74, mobile ? 14 : 20, 5);
     const v = {}; for (const q of ['x', 'y', 'w', 'h', 'd', 'r', 'b']) v[q] = mix(mix(mix(k0[q], k1[q], a), k2[q], b), k3[q], c);
     const arc = Math.sin(a * Math.PI) * vh * .32 - Math.sin(b * Math.PI) * vh * .5 - Math.sin(c * Math.PI) * vh * .38;
     const idle = a * (1 - b), T = reduced ? 0 : time;
@@ -154,9 +163,21 @@ export function createScene({ canvas, slots, tiles, video, reduced }) {
     hero.setSize(v.w, v.h, v.d, v.r, v.b);
     hero.position.set(v.x + Math.sin(a * Math.PI) * W * -.06, v.y + Math.sin(T * .9) * 10 * idle, arc - v.d / 2 * (1 - idle));
     hero.rotation.set(
-      mix(0, .42 - inStory * .75, idle) + Math.sin(c * Math.PI) * -.5 + py * mix(.05, .16, idle) * (1 - c) - vel * .25 * (1 - c),
-      a * Math.PI * 2 * (1 - 0) - idle * (.72 - spin * .4) + px * mix(.09, .22, idle) * (1 - c) - Math.sin(c * Math.PI) * .4,
-      idle * (.2 - inStory * .34) + Math.sin(T * .7) * .02 * idle + (1 - drop) * -.7);
+      mix(0, .34 - inStory * .62, idle) + Math.sin(c * Math.PI) * -.5 + py * mix(.05, .16, idle) * (1 - c) - vel * .25 * (1 - c),
+      a * Math.PI * 2 * (1 - 0) - idle * (.62 - spin * .34) + px * mix(.09, .22, idle) * (1 - c) - Math.sin(c * Math.PI) * .4,
+      idle * (.12 - inStory * .2) + Math.sin(T * .7) * .02 * idle + (1 - drop) * -.7);
+    // ---------- ícone: multiplica na chegada, une na saída ----------
+    const m = { w: mix(k0.w, k1.w, a), h: mix(k0.h, k1.h, a), d: mix(k0.d, k1.d, a), r: mix(k0.r, k1.r, a), b: mix(k0.b, k1.b, a) }, g = m.w * gap1 / bw;
+    for (const n of kin) {
+      const born = clamp((leave - .4 - n.i * .045) / .34), back = clamp((inStory - .6 - (5 - n.i) * .018) / .16);
+      const e = smooth(born) * (1 - smooth(back)); n.b.visible = e > .002; if (!n.b.visible) continue;
+      const w = n.half ? (m.w - g) / 2 : m.w, x = n.half ? n.cx * (m.w / 2 + g + w / 2) : n.cx * (m.w + g), arcZ = Math.sin(e * Math.PI);
+      // nasce atrás do principal, abre para o lado e encaixa vindo de trás
+      off.set(x * e, n.cy * (m.h + g) * e, -arcZ * m.d * 1.35 + Math.sin(T * 1.3 + n.i * 1.9) * m.d * .035 * e * idle);
+      n.b.setSize(mix(m.w * .94, w, smooth(e * 1.6)), mix(m.h * .94, m.h, e), mix(m.d * .94, m.d, e), m.r, m.b);
+      tilt.setFromEuler(eul.set(n.cy * arcZ * -.55, Math.sign(n.cx) * arcZ * .7, 0));
+      n.b.position.copy(off.applyQuaternion(hero.quaternion)).add(hero.position); n.b.quaternion.copy(hero.quaternion).multiply(tilt);
+    }
     const wantScreen = b > .8 ? 1 : b < .55 ? 0 : screen > .5 ? 1 : 0, was = screen;
     screen = step(screen, wantScreen, dt / .4);
     if (was < .3 && screen >= .3 && wantScreen) flash = .2, flareA = 1.1;
@@ -215,7 +236,7 @@ export function createScene({ canvas, slots, tiles, video, reduced }) {
     renderer.render(scene, cam);
   }
   // aquece shaders, sombras e geometrias para o primeiro scroll não engasgar
-  for (const w of wall) { w.b.visible = true; w.b.setSize(300, 200, 74, 20, 5); } hero.setSize(300, 200, 74, 20, 5); key.intensity = ember.intensity = rim.intensity = 1;
-  renderer.render(scene, cam); for (const w of wall) w.b.visible = false; renderer.clear();
+  for (const w of wall) { w.b.visible = true; w.b.setSize(300, 200, 74, 20, 5); } hero.setSize(300, 200, 74, 20, 5); for (const n of kin) { n.b.visible = true; n.b.setSize(300, 200, 74, 20, 5); } key.intensity = ember.intensity = rim.intensity = 1;
+  renderer.render(scene, cam); for (const w of [...wall, ...kin]) w.b.visible = false; renderer.clear();
   return { frame, renderer, hero, wall, state: () => ({ screen }) };
 }

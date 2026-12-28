@@ -67,7 +67,7 @@ footer { margin-top:auto; display:flex; flex-wrap:wrap; justify-content:space-be
 
 @media (max-width:760px) {
   .nav { padding:16px var(--pad) } .nav nav a:not(.cta) { display:none }
-  .story .stick { grid-template-columns:1fr; grid-template-rows:1fr auto; padding-bottom:12vh; gap:0 } .story .slot { width:62vw; order:-1 }
+  .story .stick { grid-template-columns:1fr; grid-template-rows:1fr auto; padding-bottom:12vh; gap:0 } .story .slot { width:min(74vw,42svh); order:-1 }
   .lines { font-size:clamp(36px,10.6vw,60px) }
   .reel .slot { width:calc(100vw - 2*var(--pad)); border-radius:14px } .reel-hint { bottom:auto; top:calc(50svh + 24vw) }
   .work header { width:auto } .work header p { margin-top:20px }
