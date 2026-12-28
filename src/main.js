@@ -65,7 +65,11 @@ $('.close').addEventListener('click', close); dlg.addEventListener('cancel', e =
 for (const b of [feature, $('.reel .slot')]) b.addEventListener('click', () => play(REEL_ID, 'Reel Muralha Filmes', b));
 
 // ---- 3D
-const video = Object.assign(document.createElement('video'), { src: `${BASE}reel.mp4`, muted: true, loop: true, playsInline: true, preload: 'auto' });
+// iOS e Android só tocam sozinho um vídeo mudo, "inline" e presente na página; por isso ele fica no DOM, invisível
+const video = document.createElement('video');
+for (const a of ['muted', 'playsinline', 'webkit-playsinline', 'autoplay', 'loop']) video.setAttribute(a, '');
+video.muted = video.defaultMuted = true; video.preload = 'auto'; video.tabIndex = -1; video.className = 'reel-source'; video.setAttribute('aria-hidden', 'true');
+video.src = `${BASE}reel.mp4`; document.body.append(video);
 let gl = null;
 try {
   const { createScene } = await import('./scene.js');

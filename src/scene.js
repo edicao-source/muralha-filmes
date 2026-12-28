@@ -72,7 +72,16 @@ export function createScene({ canvas, slots, tiles, video, reduced }) {
   // tijolo principal
   const orange = phys({ color: 0xe04e04, roughness: .55, specularIntensity: .25, clearcoat: 1, clearcoatRoughness: .045, envMapIntensity: .9 });
   const vtex = new THREE.VideoTexture(video); vtex.colorSpace = THREE.SRGBColorSpace;
-  const face = faceOf(orange, vtex, 1280 / 538, 1, true);
+  const poster = new THREE.TextureLoader().load(`${import.meta.env.BASE_URL}reel-poster.jpg`); poster.colorSpace = THREE.SRGBColorSpace;
+  const face = faceOf(orange, poster, 1280 / 538);
+  // só troca a imagem pelo vídeo quando existe quadro de verdade para mostrar: nunca tela preta
+  let live = false;
+  const goLive = () => { if (live || video.readyState < 2) return; live = true; vtex.needsUpdate = true; face.userData.u.uTex.value = vtex; face.userData.u.uVideo.value = 1; };
+  if (video.requestVideoFrameCallback) video.requestVideoFrameCallback(goLive); else video.addEventListener('timeupdate', () => video.currentTime > .05 && goLive());
+  // se o celular recusar o início automático (economia de bateria, por exemplo), o primeiro toque libera
+  let want = false, asking = false, wait = 0;
+  const ask = () => { if (!want || asking || !video.paused) return; asking = true; video.play().catch(() => { wait = performance.now() + 1500; }).finally(() => { asking = false; }); };
+  for (const e of ['touchend', 'pointerup', 'click', 'keydown']) addEventListener(e, () => { if (want && video.paused) { asking = false; ask(); } }, { passive: true });
   const hero = new Brick(orange, face); scene.add(hero);
 
   // os 6 tijolos que saem do principal e formam o ícone da muralha
@@ -103,23 +112,29 @@ export function createScene({ canvas, slots, tiles, video, reduced }) {
     return { ...t, src: t, b, body, f, hov: 0, scr: 0, cap: 0, tx: 0, ty: 0, r: [rnd(i), rnd(i + 40), rnd(i + 80)] };
   });
 
+  // No toque, a página rola fora do JavaScript e um canvas fixo sempre chega atrasado. Na muralha ele vira
+  // parte do documento e rola junto com os links; OVER é a sobra desenhada acima e abaixo da tela.
+  const OVER = touch ? 160 : 0; let stick = innerHeight, flow = null;
+  canvas.style.setProperty('--over', OVER + 'px');
   let W = 1, H = 1, time = 0, vel = 0, px = 0, py = 0, screen = 0, flash = 0, flareA = 0, landed = false, feat = false, shown = -1, lastY = scrollY, glow = 0;
   const mouse = { x: 0, y: 0 };
   addEventListener('pointermove', e => { mouse.x = e.clientX / W * 2 - 1; mouse.y = e.clientY / H * 2 - 1; }, { passive: true });
 
   function resize() {
-    W = canvas.clientWidth; H = canvas.clientHeight;
-    renderer.setPixelRatio(Math.min(devicePixelRatio, mobile ? 1.75 : 2)); renderer.setSize(W, H, false);
-    cam.aspect = W / H; cam.position.z = H / 2 / Math.tan(FOV * Math.PI / 360); cam.updateProjectionMatrix();
+    W = canvas.clientWidth; H = canvas.clientHeight - OVER * 2; stick = slots.storySec.firstElementChild.offsetHeight;
+    renderer.setPixelRatio(Math.min(devicePixelRatio, mobile ? 1.75 : 2)); renderer.setSize(W, H + OVER * 2, false);
+    cam.aspect = W / H; cam.position.z = H / 2 / Math.tan(FOV * Math.PI / 360); if (OVER) cam.setViewOffset(W, H, 0, -OVER, W, H + OVER * 2);
+    cam.updateProjectionMatrix();
   }
   new ResizeObserver(resize).observe(canvas); resize();
 
   const rect = el => { const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2 - W / 2, y: H / 2 - r.top - r.height / 2, w: r.width, h: r.height, top: r.top }; };
-  const root = document.documentElement;
+  const haze = document.querySelector('.haze'), say = document.querySelector('.lines'), hint = document.querySelector('.reel-hint'), last = {};
+  const css = (el, k, v) => { if (last[k] !== v) el.style.setProperty(k, last[k] = v); };
 
   function frame(dt, intro) {
     dt = Math.min(dt, .05); time += dt;
-    const vh = innerHeight, y = scrollY;
+    const vh = touch ? stick : innerHeight, y = scrollY; // no celular, a barra do navegador não pode mexer nos cards
     vel = damp(vel, clamp((y - lastY) / Math.max(dt, .001) / 4000, -1, 1), 7, dt); lastY = y;
     px = damp(px, mouse.x, 4, dt); py = damp(py, mouse.y, 4, dt);
 
@@ -132,7 +147,14 @@ export function createScene({ canvas, slots, tiles, video, reduced }) {
     const inStory = clamp(-storyR.top / Math.max(1, storyR.height - vh));     // dentro do texto
     const a = smooth((leave - .06) / .94);
     const b = smooth((inStory - .62) / .38);                                  // texto -> reel
-    const travel = reelR.bottom - vh * .72, c = smooth(1 - (rg.top - vh * .34) / Math.max(1, rg.top - travel - vh * .06)); // reel -> muro
+    const travel = reelR.bottom - vh * .72, c = smooth(1 - (rg.top - vh * (touch ? .5 : .34)) / Math.max(1, rg.top - travel - vh * .06)); // reel -> muro
+
+    if (touch) {
+      const f = reelR.bottom <= vh + 1; // o reel já soltou: daqui em diante tudo rola com a página
+      if (f !== flow) { flow = f; canvas.style.position = f ? 'absolute' : 'fixed'; if (!f) canvas.style.transform = ''; }
+      if (f) canvas.style.transform = `translate3d(0,${y}px,0)`;
+      vel = 0;
+    }
 
     // ---------- letras ----------
     word.visible = wr.bottom > -vh * .9 && leave < 1.2;
@@ -184,17 +206,17 @@ export function createScene({ canvas, slots, tiles, video, reduced }) {
     if (!landed && drop >= 1 && !reduced) landed = true, flareA = 1.5;
     flash = damp(flash, 0, 3, dt); flareA = damp(flareA, 0, 2.2, dt);
     face.userData.u.uScreen.value = screen; face.userData.u.uFlash.value = flash; face.userData.fit(v.w, v.h);
-    const home = c > .97; if (home !== feat) slots.grid.classList.toggle('lit', feat = home);
+    const home = c > (touch ? .998 : .97); if (home !== feat) slots.grid.classList.toggle('lit', feat = home);
     face.userData.u.uShade.value = damp(face.userData.u.uShade.value, home && (touch || slots.grid.matches(':hover,:focus-visible')) ? 1 : 0, 8, dt);
     const visible = hero.position.y > -H && hero.position.y < H;
-    if (visible && screen > .02 || y < 10) { if (video.paused) video.play().catch(() => {}); } else if (!video.paused) video.pause();
+    want = visible && a > .3 || !live; if (!want) { if (!video.paused && !asking) video.pause(); } else if (performance.now() > wait) ask();
 
     // ---------- muralha ----------
     let near = 0;
     for (const w of wall) {
       const r = rect(w.el), i = w.b;
-      const p = reduced ? 1 : clamp((vh * 1.18 - r.top - (w.r[0] * .16 + (r.x / W + .5) * .14) * vh) / (vh * .56));
-      i.visible = p > 0 && r.top > -r.h - 200 && r.top < vh * 1.3;
+      const p = reduced ? 1 : clamp(touch ? (vh * 1.34 - r.top - (w.r[0] * .08 + (r.x / W + .5) * .06) * vh) / (vh * .5) : (vh * 1.18 - r.top - (w.r[0] * .16 + (r.x / W + .5) * .14) * vh) / (vh * .56));
+      i.visible = p > 0 && r.top > -r.h - 200 && r.top < vh * 1.45;
       if (!i.visible) continue;
       near = 1;
       const e = smooth(p), q = 1 - e, hv = w.src.hover ? 1 : 0;
@@ -207,7 +229,7 @@ export function createScene({ canvas, slots, tiles, video, reduced }) {
       i.rotation.set(q * (w.r[2] * 2.4 + .8) - w.ty * .13 - vel * .16, side * q * (1.2 + w.r[0] * 2.2) + w.tx * .15, q * (w.r[1] - .5) * 2.4);
       // o vídeo já vem aceso na face; o fade curto só cobre a thumb ainda carregando
       w.scr = step(w.scr, w.src.ready ? 1 : 0, dt / .25);
-      const landed = p > .9; if (w.lit !== landed) w.el.classList.toggle('lit', w.lit = landed);
+      const landed = p > (touch ? .995 : .97); if (w.lit !== landed) w.el.classList.toggle('lit', w.lit = landed);
       w.cap = damp(w.cap, touch && landed ? 1 : w.hov, 8, dt);
       const u = w.f.userData.u; u.uScreen.value = w.scr; u.uFlash.value = w.hov * .05; u.uShade.value = w.cap;
       w.body.color.copy(dark).lerp(hot, w.hov); w.f.color.copy(w.body.color);
@@ -227,10 +249,10 @@ export function createScene({ canvas, slots, tiles, video, reduced }) {
     flare.material.uniforms.a.value = flareA * .8; flare.visible = flareA > .01;
 
     glow = damp(glow, .1 * (reduced ? 1 : fall) + idle * .16 + flareA * .1, 5, dt);
-    root.style.setProperty('--glow', glow.toFixed(3)); root.style.setProperty('--lx', px.toFixed(3));
-    root.style.setProperty('--bx', (hero.position.x + W / 2).toFixed(0) + 'px'); root.style.setProperty('--by', (H / 2 - hero.position.y).toFixed(0) + 'px');
-    root.style.setProperty('--say', clamp(1 - (inStory - .6) / .16).toFixed(3));
-    root.style.setProperty('--hint', (b > .97 && c < .02 ? 1 : 0));
+    css(haze, '--glow', glow.toFixed(3)); css(haze, '--lx', px.toFixed(3));
+    css(haze, '--bx', (hero.position.x + W / 2).toFixed(0) + 'px'); css(haze, '--by', (H / 2 - hero.position.y).toFixed(0) + 'px');
+    css(say, '--say', clamp(1 - (inStory - .6) / .16).toFixed(3));
+    css(hint, '--hint', (b > .97 && c < .02 ? 1 : 0));
     // as letras só existem quando há luz: evita a silhueta preta no primeiro instante
     const veil = clamp(on * 6); if (veil !== shown) canvas.style.opacity = shown = veil;
     renderer.render(scene, cam);
