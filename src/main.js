@@ -5,6 +5,7 @@ import { BOX, TILE, PATH } from './wordmark.js';
 
 const BASE = import.meta.env.BASE_URL; // funciona na raiz do domínio ou em subpasta (GitHub Pages)
 const $ = s => document.querySelector(s), reduced = matchMedia('(prefers-reduced-motion:reduce)').matches;
+const touch = matchMedia('(hover:none)').matches; if (touch) document.documentElement.classList.add('touch');
 const svg = `<svg viewBox="${BOX.x} ${BOX.y} ${BOX.w} ${BOX.h}" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="${PATH}"/><rect x="${TILE.x}" y="${TILE.y}" width="${TILE.w}" height="${TILE.h}" rx="${TILE.r}" fill="#f25c05"/></svg>`;
 $('.wordmark').innerHTML = $('.nav-logo').innerHTML = svg;
 
@@ -37,7 +38,8 @@ const box = (cls, els) => { const d = document.createElement('div'); d.className
 function layout() {
   const els = tiles.map(t => t.el), out = [], s = small.matches;
   // no desktop o reel divide a primeira fiada com dois tijolos empilhados
-  out.push(s ? box('row', [feature]) : box('row head', [box('pile', els.splice(0, 2)), feature]));
+  // no celular o próprio reel, logo acima, já é o primeiro tijolo
+  if (!(s && touch)) out.push(s ? box('row', [feature]) : box('row head', [box('pile', els.splice(0, 2)), feature]));
   for (let i = 0; els.length; i++) { const n = s ? rows.small[i % rows.small.length] : rows.wide[i] || 3; out.push(box(`row n${n}`, els.splice(0, n))); }
   wallEl.replaceChildren(...out);
 }
@@ -69,11 +71,32 @@ for (const b of [feature, $('.reel .slot')]) b.addEventListener('click', () => p
 const video = document.createElement('video');
 for (const a of ['muted', 'playsinline', 'webkit-playsinline', 'autoplay', 'loop']) video.setAttribute(a, '');
 video.muted = video.defaultMuted = true; video.preload = 'auto'; video.tabIndex = -1; video.className = 'reel-source'; video.setAttribute('aria-hidden', 'true');
-video.src = `${BASE}reel.mp4`; document.body.append(video);
+video.src = `${BASE}reel.mp4`; video.poster = `${BASE}reel-poster.jpg`;
+if (touch) $('.reel .slot').append(video); else document.body.append(video);
+
+// ---- celular: os tijolos chegam voando em 3D por CSS, animados pelo próprio navegador; assim rolam colados na página
+if (touch) {
+  const land = el => el.classList.add('lit');
+  const fly = (el, n) => {
+    const r = el.getBoundingClientRect(), side = r.left + r.width / 2 > innerWidth / 2 + 4 ? 1 : r.left > innerWidth * .3 ? 1 : n % 2 ? 1 : -1, big = r.width > innerWidth * .6;
+    if (reduced || !el.animate || r.bottom < 0) return land(el);
+    const sides = Array.from({ length: 6 }, (_, i) => { const s = document.createElement('span'); s.className = 'side'; s.style.transform = `translateZ(${-(i + 1) * 5}px)`; return s; });
+    el.prepend(...sides); el.classList.add('fly');
+    const P = 'perspective(1100px)', tw = [.5, -.7, .9, -.4][n % 4];
+    const a = el.animate([
+      { opacity: 0, transform: `${P} translate3d(${side * (big ? 16 : 34)}vw,16vh,-900px) rotateX(74deg) rotateY(${side * 62}deg) rotateZ(${tw * 26}deg)` },
+      { opacity: 1, offset: .22 },
+      { opacity: 1, transform: `${P} translate3d(0,0,0) rotateX(0deg) rotateY(0deg) rotateZ(0deg)` },
+    ], { duration: 1050, delay: (r.left > innerWidth * .4 ? 90 : 0), easing: 'cubic-bezier(.2,.75,.25,1)', fill: 'backwards' });
+    a.finished.catch(() => {}).then(() => { sides.forEach(s => s.remove()); el.classList.remove('fly'); land(el); });
+  };
+  const io = new IntersectionObserver(es => { for (const e of es) if (e.isIntersecting || e.boundingClientRect.top < 0) { io.unobserve(e.target); fly(e.target, all.indexOf(e.target)); } }, { rootMargin: '0px 0px 6% 0px' });
+  const all = [feature, ...tiles.map(t => t.el)]; all.forEach(el => { el.querySelector('img').loading = 'eager'; io.observe(el); });
+}
 let gl = null;
 try {
   const { createScene } = await import('./scene.js');
-  gl = createScene({ canvas: $('#gl'), tiles, video, reduced, slots: { word: $('.wordmark'), story: $('[data-slot=story]'), reel: $('[data-slot=reel]'), grid: feature, storySec: story, reelSec: $('.reel') } });
+  gl = createScene({ canvas: $('#gl'), tiles: touch ? [] : tiles, video, reduced, touch, slots: { word: $('.wordmark'), story: $('[data-slot=story]'), reel: $('[data-slot=reel]'), grid: feature, storySec: story, reelSec: $('.reel') } });
 } catch (e) { document.documentElement.classList.remove('webgl'); console.warn('Sem WebGL, seguindo com a versão em HTML.', e); }
 
 // ---- refletor que segue o mouse na frase final

@@ -10,7 +10,7 @@ a { color:inherit; text-decoration:none } button { font:inherit; color:inherit; 
 
 .haze { position:fixed; inset:0; z-index:-1; pointer-events:none; opacity:var(--haze,1);
   background:radial-gradient(60vw 50vh at calc(50% + var(--lx,0)*30vw) 0%, #23263a66, transparent 70%), radial-gradient(45vw 45vh at var(--bx,80%) var(--by,70%), rgb(242 92 5 / var(--glow,0)), transparent 70%) }
-#gl { position:fixed; left:0; top:calc(var(--over,0px)*-1); width:100%; height:calc(100lvh + var(--over,0px)*2); z-index:1; pointer-events:none }
+#gl { position:fixed; left:0; top:0; width:100%; height:100vh; height:100lvh; z-index:1; pointer-events:none }
 .grain { position:fixed; inset:-100px; z-index:9; pointer-events:none; opacity:.07; mix-blend-mode:overlay; animation:grain .8s steps(1) infinite;
   background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)'/%3E%3C/svg%3E") }
 @keyframes grain { 0%{transform:none} 20%{transform:translate(-40px,30px)} 40%{transform:translate(50px,-20px)} 60%{transform:translate(-20px,-60px)} 80%{transform:translate(30px,50px)} }
@@ -72,9 +72,22 @@ footer { margin-top:auto; display:flex; flex-wrap:wrap; justify-content:space-be
   .lines { font-size:clamp(36px,10.6vw,60px) }
   .reel .slot { width:calc(100vw - 2*var(--pad)); border-radius:14px } .reel-hint { bottom:auto; top:calc(50svh + 24vw) }
   .work header { width:auto } .work header p { margin-top:20px }
-  .work header { margin-bottom:14vh } .tile { border-radius:13px } .cap b { font-size:15px } .cap i { font-size:12.5px } .n2 .cap { padding:20px 10px 9px } .n2 .cap b { font-size:12px } .n2 .cap i { display:none }
+  .work header { margin-bottom:6vh } .tile { border-radius:13px } .cap b { font-size:15px } .cap i { font-size:12.5px } .n2 .cap { padding:20px 10px 9px } .n2 .cap b { font-size:12px } .n2 .cap i { display:none }
 }
-@media (hover:none) { .webgl .tile:not(.lit) .cap { opacity:0 } }
+/* toque: tijolos e reel são HTML de verdade, com moldura em CSS no lugar da borda 3D */
+.touch .haze { background:radial-gradient(60vw 50vh at 50% 0%, #23263a66, transparent 70%); overflow:hidden }
+.touch .haze::after { content:''; position:absolute; left:-45vw; top:-45vh; width:90vw; height:90vh; background:radial-gradient(closest-side, #f25c05, transparent 70%); opacity:var(--glow,0); transform:translate3d(var(--bx,80vw),var(--by,70vh),0); will-change:transform,opacity }
+.touch .tile { overflow:visible; opacity:0; padding:4px; background:linear-gradient(#5d5b74,#2b2930 9%,#1b1a1e 85%,#35221a) }
+.touch .tile.fly, .touch .tile.lit { opacity:1 } .touch .tile.fly { transform-style:preserve-3d; will-change:transform,opacity; z-index:2 }
+.touch .tile img { visibility:visible; border-radius:9px } .touch .fly img { transform:translateZ(.5px) }
+.touch .side { position:absolute; inset:0; border-radius:inherit; background:linear-gradient(100deg,#4d4a66,#29272e 45%,#1a181c) }
+.touch .cap { inset:auto 4px 4px; border-radius:0 0 9px 9px } .touch.webgl .cap { background:linear-gradient(transparent,#000000c4) } .touch .tile:not(.lit) .cap { opacity:0 }
+.touch.webgl .reel .slot { position:relative; opacity:0; transition:opacity 0s .07s; padding:7px; clip-path:inset(1.2px round 13px); background:linear-gradient(#e04a22 1.6px,#f98a6c 2.2px 3.2px,#f2592f 4px,#ee4f16 14px,#ec4c0c calc(100% - 4px),#b93a04) } .touch.webgl .reel .slot.on { opacity:1; transition:none }
+.touch.webgl .reel .slot img { display:none }
+.touch .reel .reel-source { position:static; display:block; width:100%; height:100%; object-fit:cover; border-radius:8px; opacity:1; z-index:auto }
+.touch:not(.webgl) .reel .reel-source { display:none }
+.reel-source::-webkit-media-controls, .reel-source::-webkit-media-controls-start-playback-button { display:none!important; -webkit-appearance:none }
+.touch .reel { height:200vh; height:200svh } .touch .work { padding-top:6vh }
 html:not(.webgl) .story { height:auto } html:not(.webgl) .story .stick { position:static; height:auto; padding-block:12vh; grid-template-columns:1fr } html:not(.webgl) .story .slot { display:none }
 html:not(.webgl) .lines { max-width:16ch } html:not(.webgl) .lines span { opacity:1 } html:not(.webgl) .reel { height:auto; margin-top:0 } html:not(.webgl) .reel .stick { position:relative; height:auto; padding-block:4vh } html:not(.webgl) .reel-hint { display:none }
 @media (prefers-reduced-motion:reduce) { .grain { animation:none } .story { height:380vh } .lines span { opacity:1 } * { transition:none!important } }

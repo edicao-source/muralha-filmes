@@ -32,8 +32,8 @@ function studio(renderer) {
   g.dispose(); return t;
 }
 
-export function createScene({ canvas, slots, tiles, video, reduced }) {
-  const touch = matchMedia('(hover:none)').matches, mobile = matchMedia('(max-width:760px), (pointer:coarse)').matches;
+export function createScene({ canvas, slots, tiles, video, reduced, touch }) {
+  const mobile = matchMedia('(max-width:760px), (pointer:coarse)').matches;
   const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'high-performance' });
   renderer.toneMapping = THREE.NeutralToneMapping;
   renderer.shadowMap.enabled = true;
@@ -112,18 +112,17 @@ export function createScene({ canvas, slots, tiles, video, reduced }) {
     return { ...t, src: t, b, body, f, hov: 0, scr: 0, cap: 0, tx: 0, ty: 0, r: [rnd(i), rnd(i + 40), rnd(i + 80)] };
   });
 
-  // No toque, a página rola fora do JavaScript e um canvas fixo sempre chega atrasado. Na muralha ele vira
-  // parte do documento e rola junto com os links; OVER é a sobra desenhada acima e abaixo da tela.
-  const OVER = touch ? 160 : 0; let stick = innerHeight, flow = null;
-  canvas.style.setProperty('--over', OVER + 'px');
+  // No toque a página rola fora do JavaScript, então nada que role pode ser desenhado aqui: o 3D cuida só dos
+  // trechos em que a tela está parada (logo, ícone, abertura do reel) e depois entrega para o HTML e desliga.
+  let stick = innerHeight, held = 0, off3d = false;
   let W = 1, H = 1, time = 0, vel = 0, px = 0, py = 0, screen = 0, flash = 0, flareA = 0, landed = false, feat = false, shown = -1, lastY = scrollY, glow = 0;
   const mouse = { x: 0, y: 0 };
   addEventListener('pointermove', e => { mouse.x = e.clientX / W * 2 - 1; mouse.y = e.clientY / H * 2 - 1; }, { passive: true });
 
   function resize() {
-    W = canvas.clientWidth; H = canvas.clientHeight - OVER * 2; stick = slots.storySec.firstElementChild.offsetHeight;
-    renderer.setPixelRatio(Math.min(devicePixelRatio, mobile ? 1.75 : 2)); renderer.setSize(W, H + OVER * 2, false);
-    cam.aspect = W / H; cam.position.z = H / 2 / Math.tan(FOV * Math.PI / 360); if (OVER) cam.setViewOffset(W, H, 0, -OVER, W, H + OVER * 2);
+    W = canvas.clientWidth; H = canvas.clientHeight; stick = slots.storySec.firstElementChild.offsetHeight;
+    renderer.setPixelRatio(Math.min(devicePixelRatio, mobile ? 1.75 : 2)); renderer.setSize(W, H, false);
+    cam.aspect = W / H; cam.position.z = H / 2 / Math.tan(FOV * Math.PI / 360);
     cam.updateProjectionMatrix();
   }
   new ResizeObserver(resize).observe(canvas); resize();
@@ -147,14 +146,9 @@ export function createScene({ canvas, slots, tiles, video, reduced }) {
     const inStory = clamp(-storyR.top / Math.max(1, storyR.height - vh));     // dentro do texto
     const a = smooth((leave - .06) / .94);
     const b = smooth((inStory - .62) / .38);                                  // texto -> reel
-    const travel = reelR.bottom - vh * .72, c = smooth(1 - (rg.top - vh * (touch ? .5 : .34)) / Math.max(1, rg.top - travel - vh * .06)); // reel -> muro
+    const travel = reelR.bottom - vh * .72, c = touch ? 0 : smooth(1 - (rg.top - vh * .34) / Math.max(1, rg.top - travel - vh * .06)); // reel -> muro
 
-    if (touch) {
-      const f = reelR.bottom <= vh + 1; // o reel já soltou: daqui em diante tudo rola com a página
-      if (f !== flow) { flow = f; canvas.style.position = f ? 'absolute' : 'fixed'; if (!f) canvas.style.transform = ''; }
-      if (f) canvas.style.transform = `translate3d(0,${y}px,0)`;
-      vel = 0;
-    }
+    if (touch) vel = px = py = 0;
 
     // ---------- letras ----------
     word.visible = wr.bottom > -vh * .9 && leave < 1.2;
@@ -195,7 +189,7 @@ export function createScene({ canvas, slots, tiles, video, reduced }) {
       const e = smooth(born) * (1 - smooth(back)); n.b.visible = e > .002; if (!n.b.visible) continue;
       const w = n.half ? (m.w - g) / 2 : m.w, x = n.half ? n.cx * (m.w / 2 + g + w / 2) : n.cx * (m.w + g), arcZ = Math.sin(e * Math.PI);
       // nasce atrás do principal, abre para o lado e encaixa vindo de trás
-      off.set(x * e, n.cy * (m.h + g) * e, -arcZ * m.d * 1.35 + Math.sin(T * 1.3 + n.i * 1.9) * m.d * .035 * e * idle);
+      off.set(x * e, n.cy * (m.h + g) * e, -arcZ * m.d * 1.35 + Math.min(0, v.d - m.d) / 2 * (1 - e) + Math.sin(T * 1.3 + n.i * 1.9) * m.d * .035 * e * idle);
       n.b.setSize(mix(m.w * .94, w, smooth(e * 1.6)), mix(m.h * .94, m.h, e), mix(m.d * .94, m.d, e), m.r, m.b);
       tilt.setFromEuler(eul.set(n.cy * arcZ * -.55, Math.sign(n.cx) * arcZ * .7, 0));
       n.b.position.copy(off.applyQuaternion(hero.quaternion)).add(hero.position); n.b.quaternion.copy(hero.quaternion).multiply(tilt);
@@ -206,17 +200,22 @@ export function createScene({ canvas, slots, tiles, video, reduced }) {
     if (!landed && drop >= 1 && !reduced) landed = true, flareA = 1.5;
     flash = damp(flash, 0, 3, dt); flareA = damp(flareA, 0, 2.2, dt);
     face.userData.u.uScreen.value = screen; face.userData.u.uFlash.value = flash; face.userData.fit(v.w, v.h);
-    const home = c > (touch ? .998 : .97); if (home !== feat) slots.grid.classList.toggle('lit', feat = home);
-    face.userData.u.uShade.value = damp(face.userData.u.uShade.value, home && (touch || slots.grid.matches(':hover,:focus-visible')) ? 1 : 0, 8, dt);
-    const visible = hero.position.y > -H && hero.position.y < H;
+    const home = c > .97; if (home !== feat) slots.grid.classList.toggle('lit', feat = home);
+    face.userData.u.uShade.value = damp(face.userData.u.uShade.value, home && slots.grid.matches(':hover,:focus-visible') ? 1 : 0, 8, dt);
+    if (touch) { // tela aberta: o vídeo do HTML assume; o 3D espera uns quadros por baixo para não piscar
+      const hand = b > .9995 && screen >= 1; held = hand ? held + 1 : 0;
+      if (held < 2) slots.reel.classList.toggle('on', hand);
+      hero.visible = held < 6;
+    }
+    const visible = touch ? rr.top > -rr.h : hero.position.y > -H && hero.position.y < H;
     want = visible && a > .3 || !live; if (!want) { if (!video.paused && !asking) video.pause(); } else if (performance.now() > wait) ask();
 
     // ---------- muralha ----------
     let near = 0;
     for (const w of wall) {
       const r = rect(w.el), i = w.b;
-      const p = reduced ? 1 : clamp(touch ? (vh * 1.34 - r.top - (w.r[0] * .08 + (r.x / W + .5) * .06) * vh) / (vh * .5) : (vh * 1.18 - r.top - (w.r[0] * .16 + (r.x / W + .5) * .14) * vh) / (vh * .56));
-      i.visible = p > 0 && r.top > -r.h - 200 && r.top < vh * 1.45;
+      const p = reduced ? 1 : clamp((vh * 1.18 - r.top - (w.r[0] * .16 + (r.x / W + .5) * .14) * vh) / (vh * .56));
+      i.visible = p > 0 && r.top > -r.h - 200 && r.top < vh * 1.3;
       if (!i.visible) continue;
       near = 1;
       const e = smooth(p), q = 1 - e, hv = w.src.hover ? 1 : 0;
@@ -229,8 +228,8 @@ export function createScene({ canvas, slots, tiles, video, reduced }) {
       i.rotation.set(q * (w.r[2] * 2.4 + .8) - w.ty * .13 - vel * .16, side * q * (1.2 + w.r[0] * 2.2) + w.tx * .15, q * (w.r[1] - .5) * 2.4);
       // o vídeo já vem aceso na face; o fade curto só cobre a thumb ainda carregando
       w.scr = step(w.scr, w.src.ready ? 1 : 0, dt / .25);
-      const landed = p > (touch ? .995 : .97); if (w.lit !== landed) w.el.classList.toggle('lit', w.lit = landed);
-      w.cap = damp(w.cap, touch && landed ? 1 : w.hov, 8, dt);
+      const landed = p > .97; if (w.lit !== landed) w.el.classList.toggle('lit', w.lit = landed);
+      w.cap = damp(w.cap, w.hov, 8, dt);
       const u = w.f.userData.u; u.uScreen.value = w.scr; u.uFlash.value = w.hov * .05; u.uShade.value = w.cap;
       w.body.color.copy(dark).lerp(hot, w.hov); w.f.color.copy(w.body.color);
       w.body.emissive.copy(hot).multiplyScalar(w.hov * .35);
@@ -252,10 +251,12 @@ export function createScene({ canvas, slots, tiles, video, reduced }) {
     css(haze, '--glow', glow.toFixed(3)); css(haze, '--lx', px.toFixed(3));
     css(haze, '--bx', (hero.position.x + W / 2).toFixed(0) + 'px'); css(haze, '--by', (H / 2 - hero.position.y).toFixed(0) + 'px');
     css(say, '--say', clamp(1 - (inStory - .6) / .16).toFixed(3));
-    css(hint, '--hint', (b > .97 && c < .02 ? 1 : 0));
+    css(hint, '--hint', ((touch ? held > 0 : b > .97 && c < .02) ? 1 : 0));
     // as letras só existem quando há luz: evita a silhueta preta no primeiro instante
     const veil = clamp(on * 6); if (veil !== shown) canvas.style.opacity = shown = veil;
-    renderer.render(scene, cam);
+    const idle3d = !hero.visible && flareA < .01;
+    if (idle3d !== off3d) canvas.style.visibility = (off3d = idle3d) ? 'hidden' : '';
+    if (!off3d) renderer.render(scene, cam);
   }
   // aquece shaders, sombras e geometrias para o primeiro scroll não engasgar
   for (const w of wall) { w.b.visible = true; w.b.setSize(300, 200, 74, 20, 5); } hero.setSize(300, 200, 74, 20, 5); for (const n of kin) { n.b.visible = true; n.b.setSize(300, 200, 74, 20, 5); } key.intensity = ember.intensity = rim.intensity = 1;
