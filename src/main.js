@@ -66,6 +66,17 @@ try {
   gl = createScene({ canvas: $('#gl'), tiles, video, reduced, slots: { word: $('.wordmark'), story: $('[data-slot=story]'), reel: $('[data-slot=reel]'), grid: feature, storySec: story, reelSec: $('.reel') } });
 } catch (e) { document.documentElement.classList.remove('webgl'); console.warn('Sem WebGL, seguindo com a versão em HTML.', e); }
 
+// ---- refletor que segue o mouse na frase final
+const endH = $('.end h2'), spot = { on: false, cx: 0, cy: 0, x: 0, y: 0, a: 0 };
+endH.addEventListener('pointermove', e => { if (e.pointerType !== 'mouse') return; spot.on = true; spot.cx = e.clientX; spot.cy = e.clientY; });
+endH.addEventListener('pointerleave', () => { spot.on = false; });
+function moveSpot(dt) {
+  if (!spot.on && spot.a < .002) { if (spot.a) endH.style.setProperty('--sa', spot.a = 0); return; }
+  const r = endH.getBoundingClientRect(), x = spot.cx - r.left, y = spot.cy - r.top, f = spot.a < .02 || reduced ? 1 : 1 - Math.exp(-11 * dt);
+  spot.x += (x - spot.x) * f; spot.y += (y - spot.y) * f; spot.a += ((spot.on ? 1 : 0) - spot.a) * (1 - Math.exp(-(spot.on ? 7 : 4.5) * dt));
+  endH.style.setProperty('--sx', spot.x.toFixed(1) + 'px'); endH.style.setProperty('--sy', spot.y.toFixed(1) + 'px'); endH.style.setProperty('--sa', spot.a.toFixed(3));
+}
+
 let last = performance.now(), intro = 0;
 function tick(now) {
   const dt = (now - last) / 1000; last = now; lenis.raf(now);
@@ -73,6 +84,7 @@ function tick(now) {
   document.documentElement.classList.toggle('past', scrollY > innerHeight * .75);
   const r = story.getBoundingClientRect(), p = (innerHeight * .45 - r.top) / (r.height * .5) * (words.length + 1);
   spansEl.forEach((s, i) => s.style.setProperty('--o', Math.min(1, Math.max(.12, p - i)).toFixed(3)));
+  moveSpot(Math.min(dt, .05));
   if (!document.hidden) gl?.frame(dt, intro);
   requestAnimationFrame(tick);
 }
