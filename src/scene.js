@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { SVGLoader } from 'three/addons/loaders/SVGLoader.js';
 import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
+import { aspect } from './works.js';
 import { Brick, faceMaterial } from './brick.js';
 import { BOX, TILE, PATH } from './wordmark.js';
 
@@ -89,7 +90,7 @@ export function createScene({ canvas, slots, tiles, video, reduced }) {
     const body = phys({ color: dark.clone(), roughness: .4, clearcoat: 1, clearcoatRoughness: .12 });
     const tex = loader.load(`${import.meta.env.BASE_URL}thumbs/${t.work.id}.jpg`, x => { t.ready = true; renderer.initTexture(x); });
     tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
-    const f = faceOf(body, tex, 16 / 9 / (t.work.bars || 1), t.work.bars || 1);
+    const f = faceOf(body, tex, aspect(t.work), t.work.bars || 1);
     f.clearcoatRoughness = .08; f.userData.env = .6;
     const b = new Brick(body, f); b.visible = false; scene.add(b);
     return { ...t, src: t, b, body, f, hov: 0, scr: 0, cap: 0, tx: 0, ty: 0, r: [rnd(i), rnd(i + 40), rnd(i + 80)] };
@@ -154,7 +155,7 @@ export function createScene({ canvas, slots, tiles, video, reduced }) {
     hero.position.set(v.x + Math.sin(a * Math.PI) * W * -.06, v.y + Math.sin(T * .9) * 10 * idle, arc - v.d / 2 * (1 - idle));
     hero.rotation.set(
       mix(0, .42 - inStory * .75, idle) + Math.sin(c * Math.PI) * -.5 + py * mix(.05, .16, idle) * (1 - c) - vel * .25 * (1 - c),
-      a * Math.PI * 2 * (1 - 0) - idle * (.72 - spin * .4) + px * mix(.09, .22, idle) * (1 - c * .8) - Math.sin(c * Math.PI) * .4,
+      a * Math.PI * 2 * (1 - 0) - idle * (.72 - spin * .4) + px * mix(.09, .22, idle) * (1 - c) - Math.sin(c * Math.PI) * .4,
       idle * (.2 - inStory * .34) + Math.sin(T * .7) * .02 * idle + (1 - drop) * -.7);
     const wantScreen = b > .8 ? 1 : b < .55 ? 0 : screen > .5 ? 1 : 0, was = screen;
     screen = step(screen, wantScreen, dt / .4);
@@ -193,12 +194,14 @@ export function createScene({ canvas, slots, tiles, video, reduced }) {
     }
 
     // ---------- luz ----------
+    // na muralha a luz fica parada: só o card sob o mouse reage
+    const lx = px * (1 - c), ly = py * (1 - c);
     const on = reduced ? 1 : smooth((intro - .05) / 1.1);
     key.intensity = 2.9 * on; rim.intensity = 2.4 * on; fill.intensity = .55 * on;
-    key.position.set(px * W * .42 - W * .12, H * .62 - py * H * .3, 1500); key.target.position.set(px * W * .16, -py * H * .08, -100);
+    key.position.set(lx * W * .42 - W * .12, H * .62 - ly * H * .3, 1500); key.target.position.set(lx * W * .16, -ly * H * .08, -100);
     ember.position.set(hero.position.x - v.w * .1, hero.position.y + v.h * .55, hero.position.z + v.d * .5 + 14 * k * (1 - a));
     ember.distance = mix(120 * k, 900, a); ember.intensity = (reduced ? 1 : fall) * mix(2.4, 0, a) + flareA * 3;
-    for (const m of mats) { m.envMapIntensity = m.userData.env * on; m.envMapRotation.set(inStory * .5, px * .35 + inStory * 1.4 + a * .6, 0); }
+    for (const m of mats) { m.envMapIntensity = m.userData.env * on; m.envMapRotation.set(inStory * .5, lx * .35 + inStory * 1.4 + a * .6, 0); }
     flare.position.set(hero.position.x, hero.position.y, hero.position.z + v.d); flare.scale.set(W * 1.5, H * .55, 1);
     flare.material.uniforms.a.value = flareA * .8; flare.visible = flareA > .01;
 

@@ -79,8 +79,8 @@ export function faceMaterial(base, tex, aspect, bars = 1, video = false) {
         img *= 1. - uShade * .92 * smoothstep(.66, 0., vS.y);
         totalEmissiveRadiance = mix(totalEmissiveRadiance, img * (1. + uFlash * 2.5), on);`)
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
-        reflectedLight.directSpecular *= 1. - on; reflectedLight.indirectSpecular *= 1. - on * .75;
-        clearcoatSpecularDirect *= 1. - on; clearcoatSpecularIndirect *= 1. - on * .55;`)
+        reflectedLight.directSpecular *= 1. - on; reflectedLight.indirectSpecular *= 1. - on;
+        clearcoatSpecularDirect *= 1. - on; clearcoatSpecularIndirect *= 1. - on; // vídeo aceso não reflete o estúdio`)
       .replace('#include <opaque_fragment>', 'outgoingLight *= uDim;\n#include <opaque_fragment>');
   };
   return m;

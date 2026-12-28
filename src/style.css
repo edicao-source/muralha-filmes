@@ -1,5 +1,5 @@
 @import '@fontsource-variable/manrope';
-:root { --bg:#060607; --ink:#f3efea; --mute:#a39d97; --orange:#f25c05; --pad:clamp(20px,4.2vw,72px); --gap:clamp(6px,.75vw,12px); --row:clamp(190px,19.5vw,330px); }
+:root { --bg:#060607; --ink:#f3efea; --mute:#a39d97; --orange:#f25c05; --pad:clamp(20px,4.2vw,72px); --gap:clamp(6px,.75vw,12px); }
 * { box-sizing:border-box; margin:0 }
 html { background:var(--bg); color:var(--ink); font-family:'Manrope Variable',system-ui,sans-serif; -webkit-font-smoothing:antialiased }
 html.lenis { height:auto } .lenis-stopped { overflow:hidden }
@@ -35,17 +35,18 @@ main { position:relative; z-index:2 }
 .lines { opacity:var(--say,1) } .lines span { opacity:var(--o,.12) }
 .slot { display:block } .story .slot { width:min(37vw,72vh); aspect-ratio:1.72; justify-self:center }
 .reel { height:260vh; margin-top:-100vh; margin-top:-100svh } .reel .stick { display:grid; place-items:center }
-.reel .slot { width:min(84vw,182vh); aspect-ratio:2.36; border-radius:26px; overflow:hidden }
+.reel .slot { width:min(84vw,182vh); aspect-ratio:2.379; border-radius:26px; overflow:hidden }
 .slot img { width:100%; height:100%; object-fit:cover; display:block } .webgl .slot img, .webgl .tile img { visibility:hidden } .webgl .cap { background:none }
 .reel-hint { position:absolute; bottom:calc(50svh - min(84vw,182vh)/2.36/2 - 44px); color:var(--mute); font-size:15px; opacity:var(--hint,0) }
 
 .work { padding:16vh var(--pad) 12vh }
 .work header { width:31%; margin-bottom:clamp(36px,6vh,72px) }
-h2 { font-size:clamp(44px,6.6vw,120px); font-weight:560; letter-spacing:-.05em; line-height:.95 }
+h2 { font-size:clamp(44px,5.8vw,108px); font-weight:560; letter-spacing:-.05em; line-height:.95 }
 .work header p { max-width:30ch; color:var(--mute); font-size:clamp(16px,1.25vw,20px); line-height:1.5; margin-top:28px }
-.wall { display:grid; grid-template-columns:repeat(12,1fr); grid-auto-rows:var(--row); gap:var(--gap) }
-.tile { position:relative; display:block; border-radius:18px; overflow:hidden; text-align:left } .tile img { width:100%; height:100%; object-fit:cover; display:block }
-.tile.feature { grid-column:5/13; grid-row:1/3 }
+.wall, .pile { display:grid; gap:var(--gap) } .row { display:flex; gap:var(--gap) }
+/* 27.194% iguala a altura de dois 16:9 empilhados à do reel ao lado */
+.pile { flex:0 0 calc(27.194% - .919*var(--gap)); align-content:space-between }
+.tile { position:relative; display:block; flex:var(--a) 1 0; min-width:0; aspect-ratio:var(--a); border-radius:18px; overflow:hidden; text-align:left } .tile img { width:100%; height:100%; object-fit:cover; display:block }
 .cap { position:absolute; inset:auto 0 0; padding:60px 26px 22px; background:linear-gradient(transparent,#000000c4); display:grid; gap:2px; opacity:0; translate:0 10px; transition:opacity .3s,translate .45s cubic-bezier(.2,.8,.2,1); border-radius:0 0 18px 18px }
 .cap b { font-size:clamp(17px,1.5vw,24px); font-weight:650; letter-spacing:-.02em; line-height:1.15 } .cap i { font-style:normal; font-size:14px; color:#d6d0ca }
 .tile:hover .cap, .tile:focus-visible .cap { opacity:1; translate:0 }
@@ -65,13 +66,12 @@ footer { margin-top:auto; display:flex; flex-wrap:wrap; justify-content:space-be
 .player-title { font-size:18px; font-weight:600 } .close { position:absolute; top:20px; right:var(--pad); padding:11px 18px; background:#ffffff1a; border-radius:11px; font-weight:600 } .close:hover { background:var(--orange); color:#000 }
 
 @media (max-width:760px) {
-  :root { --row:44vw }
   .nav { padding:16px var(--pad) } .nav nav a:not(.cta) { display:none }
   .story .stick { grid-template-columns:1fr; grid-template-rows:1fr auto; padding-bottom:12vh; gap:0 } .story .slot { width:62vw; order:-1 }
   .lines { font-size:clamp(36px,10.6vw,60px) }
-  .reel .slot { width:calc(100vw - 2*var(--pad)); aspect-ratio:1.6; border-radius:18px } .reel-hint { bottom:auto; top:calc(50svh + 34vw) }
+  .reel .slot { width:calc(100vw - 2*var(--pad)); border-radius:14px } .reel-hint { bottom:auto; top:calc(50svh + 24vw) }
   .work header { width:auto } .work header p { margin-top:20px }
-  .tile.feature { grid-column:1/13; grid-row:auto; order:-1 } .work header { margin-bottom:14vh } .tile { border-radius:13px } .cap b { font-size:15px } .cap i { font-size:12.5px }
+  .work header { margin-bottom:14vh } .tile { border-radius:13px } .cap b { font-size:15px } .cap i { font-size:12.5px } .n2 .cap { padding:20px 10px 9px } .n2 .cap b { font-size:12px } .n2 .cap i { display:none }
 }
 @media (hover:none) { .webgl .tile:not(.lit) .cap { opacity:0 } }
 html:not(.webgl) .story { height:auto } html:not(.webgl) .story .stick { position:static; height:auto; padding-block:12vh; grid-template-columns:1fr } html:not(.webgl) .story .slot { display:none }

@@ -1,6 +1,6 @@
 import Lenis from 'lenis';
 import 'lenis/dist/lenis.css';
-import { works, spans, REEL_ID } from './works.js';
+import { works, rows, aspect, REEL_ASPECT, REEL_ID } from './works.js';
 import { BOX, TILE, PATH } from './wordmark.js';
 
 const BASE = import.meta.env.BASE_URL; // funciona na raiz do domínio ou em subpasta (GitHub Pages)
@@ -32,10 +32,16 @@ const tiles = works.map(work => {
   el.addEventListener('click', e => { if (work.external || e.ctrlKey || e.metaKey) return; e.preventDefault(); play(work.id, `${work.title}. ${work.kind}`, el); });
   return t;
 });
-const layout = () => tiles.forEach((t, i) => { t.el.style.gridColumn = `span ${small.matches ? [7, 5, 5, 7][i % 4] : spans[i]}`; });
+tiles.forEach(t => t.el.style.setProperty('--a', aspect(t.work))); feature.style.setProperty('--a', REEL_ASPECT);
+const box = (cls, els) => { const d = document.createElement('div'); d.className = cls; d.append(...els); return d; };
+function layout() {
+  const els = tiles.map(t => t.el), out = [], s = small.matches;
+  // no desktop o reel divide a primeira fiada com dois tijolos empilhados
+  out.push(s ? box('row', [feature]) : box('row head', [box('pile', els.splice(0, 2)), feature]));
+  for (let i = 0; els.length; i++) { const n = s ? rows.small[i % rows.small.length] : rows.wide[i] || 3; out.push(box(`row n${n}`, els.splice(0, n))); }
+  wallEl.replaceChildren(...out);
+}
 layout(); small.addEventListener('change', layout);
-// a coluna da esquerda (2 tijolos) divide a altura com o reel
-wallEl.append(tiles[0].el, feature, ...tiles.slice(1).map(t => t.el));
 
 // ---- rolagem
 const lenis = new Lenis({ lerp: reduced ? 1 : .09, anchors: true });
