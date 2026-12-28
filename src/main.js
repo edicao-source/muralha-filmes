@@ -1,0 +1,80 @@
+import Lenis from 'lenis';
+import 'lenis/dist/lenis.css';
+import { works, spans, REEL_ID } from './works.js';
+import { BOX, TILE, PATH } from './wordmark.js';
+
+const BASE = import.meta.env.BASE_URL; // funciona na raiz do domínio ou em subpasta (GitHub Pages)
+const $ = s => document.querySelector(s), reduced = matchMedia('(prefers-reduced-motion:reduce)').matches;
+const svg = `<svg viewBox="${BOX.x} ${BOX.y} ${BOX.w} ${BOX.h}" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="${PATH}"/><rect x="${TILE.x}" y="${TILE.y}" width="${TILE.w}" height="${TILE.h}" rx="${TILE.r}" fill="#f25c05"/></svg>`;
+$('.wordmark').innerHTML = $('.nav-logo').innerHTML = svg;
+
+// ---- fecho no desenho da logo
+// só a palavra "muralha", com a altura-x igualada à da Manrope
+$('.brand').innerHTML = `<svg viewBox="2.8 193 452.7 95" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="${PATH}"/></svg>`;
+
+// ---- texto que acende com o scroll
+const lines = $('.lines'), words = lines.textContent.trim().split(/\s+/);
+lines.innerHTML = words.map(w => `<span>${w}</span>`).join(' ');
+const spansEl = [...lines.children], story = $('.story');
+
+// ---- muralha em HTML: links reais, o 3D só veste
+const wallEl = $('.wall'), small = matchMedia('(max-width:760px)');
+const feature = Object.assign(document.createElement('button'), { className: 'tile feature', innerHTML: `<img alt="" src="${BASE}thumbs/${REEL_ID}.jpg"><span class="cap"><b>Reel Muralha</b><i>Assistir com som</i></span>` });
+const tiles = works.map(work => {
+  const el = document.createElement('a');
+  el.className = 'tile'; el.href = `https://www.youtube.com/watch?v=${work.id}`; el.target = '_blank'; el.rel = 'noopener';
+  el.innerHTML = `<img alt="" loading="lazy" src="${BASE}thumbs/${work.id}.jpg"><span class="cap"><b>${work.title}</b><i>${work.kind}${work.external ? ', abre no YouTube' : ''}</i></span>`;
+  const t = { el, work, hover: false };
+  el.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') t.hover = true; });
+  el.addEventListener('pointerleave', () => { t.hover = false; t.mx = t.my = 0; });
+  el.addEventListener('pointermove', e => { const r = el.getBoundingClientRect(); t.mx = (e.clientX - r.left) / r.width * 2 - 1; t.my = 1 - (e.clientY - r.top) / r.height * 2; });
+  el.addEventListener('focus', () => { t.hover = el.matches(':focus-visible'); }); el.addEventListener('blur', () => { t.hover = false; });
+  el.addEventListener('click', e => { if (work.external || e.ctrlKey || e.metaKey) return; e.preventDefault(); play(work.id, `${work.title}. ${work.kind}`, el); });
+  return t;
+});
+const layout = () => tiles.forEach((t, i) => { t.el.style.gridColumn = `span ${small.matches ? [7, 5, 5, 7][i % 4] : spans[i]}`; });
+layout(); small.addEventListener('change', layout);
+// a coluna da esquerda (2 tijolos) divide a altura com o reel
+wallEl.append(tiles[0].el, feature, ...tiles.slice(1).map(t => t.el));
+
+// ---- rolagem
+const lenis = new Lenis({ lerp: reduced ? 1 : .09, anchors: true });
+
+// ---- player: abre crescendo a partir do tijolo clicado
+const dlg = $('.player'), frameEl = $('.frame'); let from = null;
+const inset = r => `inset(${Math.max(0, r.top)}px ${Math.max(0, innerWidth - r.right)}px ${Math.max(0, innerHeight - r.bottom)}px ${Math.max(0, r.left)}px round 20px)`;
+function play(id, title, el) {
+  from = el; $('.player-title').textContent = title; frameEl.style.backgroundImage = `url(${BASE}thumbs/${id}.jpg)`;
+  frameEl.innerHTML = `<iframe src="https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0&playsinline=1" title="${title}" allow="autoplay; fullscreen; encrypted-media; picture-in-picture" allowfullscreen></iframe>`;
+  dlg.showModal(); lenis.stop();
+  if (!reduced) dlg.animate([{ clipPath: inset(el.getBoundingClientRect()) }, { clipPath: 'inset(0px 0px 0px 0px round 0px)' }], { duration: 750, easing: 'cubic-bezier(.7,0,.15,1)' });
+}
+async function close() {
+  frameEl.innerHTML = '';
+  if (!reduced && from) await dlg.animate([{ clipPath: 'inset(0px 0px 0px 0px round 0px)' }, { clipPath: inset(from.getBoundingClientRect()) }], { duration: 480, easing: 'cubic-bezier(.6,0,.1,1)', fill: 'forwards' }).finished.then(a => { dlg.close(); a.cancel(); });
+  else dlg.close();
+  lenis.start();
+}
+$('.close').addEventListener('click', close); dlg.addEventListener('cancel', e => { e.preventDefault(); close(); });
+for (const b of [feature, $('.reel .slot')]) b.addEventListener('click', () => play(REEL_ID, 'Reel Muralha Filmes', b));
+
+// ---- 3D
+const video = Object.assign(document.createElement('video'), { src: `${BASE}reel.mp4`, muted: true, loop: true, playsInline: true, preload: 'auto' });
+let gl = null;
+try {
+  const { createScene } = await import('./scene.js');
+  gl = createScene({ canvas: $('#gl'), tiles, video, reduced, slots: { word: $('.wordmark'), story: $('[data-slot=story]'), reel: $('[data-slot=reel]'), grid: feature, storySec: story, reelSec: $('.reel') } });
+} catch (e) { document.documentElement.classList.remove('webgl'); console.warn('Sem WebGL, seguindo com a versão em HTML.', e); }
+
+let last = performance.now(), intro = 0;
+function tick(now) {
+  const dt = (now - last) / 1000; last = now; lenis.raf(now);
+  intro += Math.min(dt, .05);
+  document.documentElement.classList.toggle('past', scrollY > innerHeight * .75);
+  const r = story.getBoundingClientRect(), p = (innerHeight * .45 - r.top) / (r.height * .5) * (words.length + 1);
+  spansEl.forEach((s, i) => s.style.setProperty('--o', Math.min(1, Math.max(.12, p - i)).toFixed(3)));
+  if (!document.hidden) gl?.frame(dt, intro);
+  requestAnimationFrame(tick);
+}
+requestAnimationFrame(tick);
+if (import.meta.env.DEV) window.__m = { gl, lenis };
